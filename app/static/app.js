@@ -9,7 +9,7 @@ const store = {
   set(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } },
 };
 const S = {
-  lang: store.get('caracal-language') === 'en' ? 'en' : 'cs', setup: false,
+  lang: store.get('caracal-language') === 'cs' ? 'cs' : 'en', setup: false,
   view: 'dash', tab: '', system: null, status: null, assets: [], options: [], profiles: [], ok: true,
   open: new Set(), openScale: new Set(), newToken: null, editor: null, picture: null,
 };
