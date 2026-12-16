@@ -485,6 +485,47 @@ def show_web(page,a,cdp=None,cookie_wait=8.0,ready=None):
    finish_web(page,a,cookie_wait)
  finally:
   if ready:ready()
+def _bare(url):
+ return url.split('#')[0].split('?')[0].rstrip('/')
+def _shown(loc):
+ try:return loc.is_visible()
+ except Exception:return False
+def _submit(page,field,pr):
+ try:field.press('Enter',timeout=5000)
+ except Exception:page.locator(pr['submit_selector']).first.click(force=True,timeout=5000)
+def _back_on_target(page,pr):
+ return _origin(page.url)==_origin(pr['target_url']) and _bare(page.url)!=_bare(pr['login_url'])
+def _page_of(a,pr):
+ src=str(a.get('source',''))
+ own=_origin(src)==_origin(pr['target_url']) and _bare(src)!=_bare(pr['login_url'])
+ return src if own else pr['target_url']
+def _signed_in(page,url):
+ if _origin(page.url)!=_origin(url):return False
+ if not _urlsplit(page.url).path.startswith(_urlsplit(url).path):return False
+ try:page.locator('input[type="password"]').first.wait_for(state='visible',timeout=1500);return False
+ except Exception:return True
+def _form_or_target(page,pr,fields,seconds):
+ end=time.time()+seconds
+ while not any(_shown(f) for f in fields):
+  if _back_on_target(page,pr):return False
+  if time.time()>end:raise TimeoutError('no log-in form at '+_bare(page.url))
+  page.wait_for_timeout(250)
+ return True
+def form_login(page,pr):
+ user=page.locator(pr['user_selector']).first;pw=page.locator(pr['pass_selector']).first
+ if not _form_or_target(page,pr,[user,pw],15):return
+ if not _shown(pw):
+  try:pw.wait_for(state='visible',timeout=1000)
+  except Exception:
+   user.fill(pr['username'],timeout=10000);_submit(page,user,pr)
+   if not _form_or_target(page,pr,[pw],15):return
+ if _shown(user) and user.is_editable():user.fill(pr['username'],timeout=10000)
+ pw.fill(pr['password'],timeout=10000);_submit(page,pw,pr)
+ pw.wait_for(state='hidden',timeout=20000)
+ try:page.wait_for_load_state('domcontentloaded',timeout=15000)
+ except Exception:pass
+ page.wait_for_timeout(1500)
+ if _shown(pw):raise RuntimeError('still on the log-in page at '+_bare(page.url))
 def load_web(page,a,cdp=None):
  # the page itself; False when there is nothing more to do (a widget, a page that did not load)
  src=str(a.get('source',''))
@@ -497,18 +538,14 @@ def load_web(page,a,cdp=None):
  pid=a.get('auth_profile_id');pr=get('/api/player/profile/'+str(pid)) if pid else None
  if pr and pr.get('auth_type')=='http':show_http_auth(page,a,pr)
  elif pr:
-  page.goto(pr['login_url'],wait_until='domcontentloaded',timeout=45000);pw=page.locator(pr['pass_selector'])
-  if pw.count():
-   # a wrong selector must not stop the player: the target page is shown anyway and the error is logged
-   try:
-    page.locator(pr['user_selector']).first.fill(pr['username'],timeout=10000);pw.first.fill(pr['password'],timeout=10000)
-    try:pw.first.press('Enter',timeout=5000)
-    except Exception:page.locator(pr['submit_selector']).first.click(force=True,timeout=5000)
-    try:page.wait_for_load_state('domcontentloaded',timeout=15000)
-    except Exception:pass
-    page.wait_for_timeout(1500)
-   except Exception as e:print('Login',pr.get('name'),'failed:',e,flush=True)
-  try:go(page,pr['target_url'],mode,cdp)
+  url=_page_of(a,pr)
+  try:
+   go(page,url,mode,cdp)
+   if not _signed_in(page,url):
+    page.goto(pr['login_url'],wait_until='domcontentloaded',timeout=45000)
+    try:form_login(page,pr)
+    except Exception as e:print('Login',pr.get('name'),'failed:',e,flush=True)
+    go(page,url,mode,cdp)
   except Exception as e:offline(page,a,e);return False
  else:
   try:go(page,a['source'],mode,cdp)
