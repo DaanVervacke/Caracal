@@ -11,6 +11,7 @@ x-node: &node
     CARACAL_DATA: /var/lib/caracal
     CARACAL_FLEET_KEY_FILE: /var/lib/caracal/.fleet-key
     CARACAL_VERSION: ${CARACAL_VERSION:-latest}
+    TZ: ${CARACAL_TZ:-UTC}
     DISPLAY: ":0"
     XAUTHORITY: /home/caracal/.Xauthority
     HOME: /tmp

@@ -50,7 +50,8 @@ The same steps by hand, on Raspberry Pi OS Lite (64-bit) or DietPi:
 2. Create the user and the X display. The same steps as `install-node.sh` in CARACAL Fleet, sections
    *[3/7]* and *[5/7]*: user `caracal`, `/home/caracal/.xinitrc`, Openbox and `caracal-display.service`.
 3. Copy `compose.yml` and `.env.example` (as `.env`) to `/opt/caracal-node/` and set `CARACAL_IMAGE`,
-   `CARACAL_VERSION` and the uid/gid values in `.env` (`id caracal`, `getent group video render`).
+   `CARACAL_VERSION`, `CARACAL_TZ` (the host's time zone, `timedatectl show -p Timezone --value`) and the uid/gid
+   values in `.env` (`id caracal`, `getent group video render`).
 4. `cd /opt/caracal-node && sudo docker compose up -d`
 5. Open `http://<ip>:8080` and create the administrator.
 
